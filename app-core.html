@@ -1145,38 +1145,47 @@ async function connectTelegram(){
   }
 }
 async function connectFacebook(){
+  if(!window.__akexaFacebookOAuthListener){
+    window.__akexaFacebookOAuthListener = true;
+    window.addEventListener('message',event=>{
+      if(event.origin==='https://ai-agent-builder-pro.onrender.com' && event.data?.type==='AKEXA_FACEBOOK_OAUTH_DONE' && event.data?.success){
+        refreshSocialConnections();
+        toast('Facebook Page সফলভাবে যুক্ত হয়েছে।','success');
+      }
+    });
+  }
   const socialAgentId = document.getElementById('social-agent-select')?.value || '';
   const selectedAgentId = socialAgentId || activeId;
   if(!selectedAgentId){ toast('আগে একটা এজেন্ট সিলেক্ট করুন','error'); return; }
   const agent = agents.find(x => String(x.id) === String(selectedAgentId));
   if(!agent){ toast('Agent পাওয়া যায়নি','error'); return; }
 
-  const pageId = prompt('আপনার Facebook Page ID দিন:');
-  if(!pageId) return;
+  const popup = window.open('about:blank','akexa-facebook-oauth','width=620,height=760');
+  if(!popup){ toast('Popup blocked হয়েছে। Browser settings থেকে popup allow করে আবার চেষ্টা করুন।','error'); return; }
+  popup.document.write('<p style="font:16px sans-serif;padding:24px">Facebook সংযোগ প্রস্তুত হচ্ছে...</p>');
 
-  const pageAccessToken = prompt('আপনার Page Access Token পেস্ট করুন:');
-  if(!pageAccessToken) return;
-
-  toast('কানেক্ট করা হচ্ছে...','success');
   try{
-    const res = await fetch('https://kajim-ai-agent-backend.onrender.com/facebook/connect', {
+    const session = await window.akexaSupabase?.auth?.getSession?.();
+    const accessToken = session?.data?.session?.access_token;
+    if(!accessToken){ popup.close(); toast('Login session পাওয়া যায়নি। আবার Login করুন।','error'); return; }
+    const res = await fetch('https://kajim-ai-agent-backend.onrender.com/facebook/oauth/start',{
       method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ pageId, pageAccessToken, systemPrompt: agent.prompt, agentId: agent.id, marketplaceAgentId: agent.marketplaceAgentId || agent.marketplace_agent_id || '' })
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},
+      body:JSON.stringify({
+        agentId:String(agent.id),
+        marketplaceAgentId:agent.marketplaceAgentId || agent.marketplace_agent_id || '',
+        systemPrompt:agent.prompt || agent.system_prompt || 'তুমি একজন সহকারী।'
+      })
     });
-    const data = await res.json();
-    if(data.success){
-      document.getElementById('c-fb').classList.add('connected');
-      document.getElementById('s-fb').textContent = '✅ কানেক্টেড: ' + agent.name;
-      toast('✅ Facebook Page কানেক্ট হয়েছে!','success');
-      await refreshSocialConnections();
-    } else {
-      toast('এরর: '+(data.error||'অজানা সমস্যা'),'error');
-    }
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok || !data.success || !data.authUrl) throw new Error(data.error || 'Facebook OAuth শুরু করা যায়নি।');
+    popup.location.href = data.authUrl;
+    toast('Facebook Login চালু হয়েছে। Page নির্বাচন করে সংযোগ সম্পন্ন করুন।','success');
   }catch(err){
-    toast('সার্ভার এরর: '+err.message,'error');
+    try{popup.close()}catch(e){}
+    toast('Facebook OAuth error: '+err.message,'error');
   }
-        }
+}
 function addBubble(t,type){
   const a=document.getElementById('chat-area');
   const b=document.createElement('div');
