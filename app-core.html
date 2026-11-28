@@ -1145,6 +1145,15 @@ async function connectTelegram(){
   }
 }
 async function connectFacebook(){
+  if(!window.__akexaFacebookOAuthListener){
+    window.__akexaFacebookOAuthListener = true;
+    window.addEventListener('message',event=>{
+      if(event.origin==='https://ai-agent-builder-pro.onrender.com' && event.data?.type==='AKEXA_FACEBOOK_OAUTH_DONE' && event.data?.success){
+        refreshSocialConnections();
+        toast('Facebook Page সফলভাবে যুক্ত হয়েছে।','success');
+      }
+    });
+  }
   const socialAgentId = document.getElementById('social-agent-select')?.value || '';
   const selectedAgentId = socialAgentId || activeId;
   if(!selectedAgentId){ toast('আগে একটা এজেন্ট সিলেক্ট করুন','error'); return; }
