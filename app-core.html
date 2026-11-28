@@ -1182,8 +1182,15 @@ async function connectFacebook(){
     popup.location.href = data.authUrl;
     toast('Facebook Login চালু হয়েছে। Page নির্বাচন করে সংযোগ সম্পন্ন করুন।','success');
   }catch(err){
-    try{popup.close()}catch(e){}
-    toast('Facebook OAuth error: '+err.message,'error');
+    const message = String(err?.message || 'অজানা OAuth সমস্যা');
+    try{
+      if(popup && !popup.closed){
+        popup.document.open();
+        popup.document.write('<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Facebook OAuth Error</title><body style="font:16px system-ui;background:#0b0b16;color:#eee;padding:24px"><main style="max-width:560px;margin:8vh auto;background:#17172a;border:1px solid #713b54;border-radius:16px;padding:24px"><h2>Facebook সংযোগ শুরু করা যায়নি</h2><p style="line-height:1.7;overflow-wrap:anywhere"></p><button onclick="window.close()" style="padding:12px 20px;border:0;border-radius:8px;background:#7654ef;color:white">বন্ধ করুন</button></main></body></html>');
+        popup.document.querySelector('p').textContent = message;
+      }
+    }catch(_){}
+    toast('Facebook OAuth error: '+message,'error');
   }
 }
 function addBubble(t,type){
