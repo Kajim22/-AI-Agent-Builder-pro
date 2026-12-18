@@ -1177,8 +1177,11 @@ async function connectFacebook(){
         systemPrompt:agent.prompt || agent.system_prompt || 'তুমি একজন সহকারী।'
       })
     });
-    const data = await res.json().catch(()=>({}));
-    if(!res.ok || !data.success || !data.authUrl) throw new Error(data.error || 'Facebook OAuth শুরু করা যায়নি।');
+    const responseText = await res.text();
+    let data = {};
+    try { data = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
+    if(!res.ok) throw new Error(data.error || ('Backend HTTP '+res.status+': '+responseText.slice(0,500)));
+    if(!data.success || !data.authUrl) throw new Error(data.error || 'Backend response-এ authUrl নেই। Response: '+responseText.slice(0,500));
     popup.location.href = data.authUrl;
     toast('Facebook Login চালু হয়েছে। Page নির্বাচন করে সংযোগ সম্পন্ন করুন।','success');
   }catch(err){
